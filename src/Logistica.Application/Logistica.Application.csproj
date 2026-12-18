@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Logistica.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Logistica.Domain\Logistica.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Solo la abstracción del contenedor de DI; ninguna dependencia de infraestructura -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+</Project>

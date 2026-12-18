@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Logistica.Domain/Logistica.Domain.csproj" />
+    <Project Path="src/Logistica.Application/Logistica.Application.csproj" />
+    <Project Path="src/Logistica.Infrastructure/Logistica.Infrastructure.csproj" />
+    <Project Path="src/Logistica.Api/Logistica.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Logistica.Domain.Tests/Logistica.Domain.Tests.csproj" />
+    <Project Path="tests/Logistica.Application.Tests/Logistica.Application.Tests.csproj" />
+  </Folder>
+</Solution>

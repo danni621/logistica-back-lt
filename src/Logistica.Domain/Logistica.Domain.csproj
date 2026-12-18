@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo puro: sin referencias a frameworks ni paquetes externos -->
+  <PropertyGroup>
+    <RootNamespace>Logistica.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

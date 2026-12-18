@@ -1,0 +1,43 @@
+### Variables
+@api = http://localhost:5080
+
+### 1) Login (copie el token de la respuesta)
+# @name login
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{ "usuario": "coordinador", "contrasena": "Logistica2026*" }
+
+### 2) Registrar envío — Ejemplo 2 de la prueba (8 kg, $600.000 → total $62.207,25)
+POST {{api}}/api/envios
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{
+  "remitente": { "tipoDocumento": "CC", "numeroDocumento": "1020304050", "primerNombre": "María", "segundoNombre": "José",
+    "primerApellido": "Peña", "segundoApellido": "Núñez", "codigoCiudad": "11001", "direccion": "Calle 26 # 68C-61", "telefono": "3001234567" },
+  "destinatario": { "tipoDocumento": "CE", "numeroDocumento": "456789", "primerNombre": "Andrés", "segundoNombre": null,
+    "primerApellido": "Gómez", "segundoApellido": null, "codigoCiudad": "05001", "direccion": "Carrera 43A # 1-50", "telefono": "6044445566" },
+  "paquete": { "largoM": 0.5, "anchoM": 0.5, "altoM": 0.4, "pesoKg": 8, "valorDeclarado": 600000 }
+}
+
+### 3) Rechazo: valor declarado 1.500.001 → 422
+POST {{api}}/api/envios/cotizar
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "largoM": 0.4, "anchoM": 0.3, "altoM": 0.2, "pesoKg": 4, "valorDeclarado": 1500001 }
+
+### 4) Rechazo: volumen 1.35 m³ → 422
+POST {{api}}/api/envios/cotizar
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "largoM": 1.5, "anchoM": 1.0, "altoM": 0.9, "pesoKg": 4, "valorDeclarado": 80000 }
+
+### 5) Sin token → 401
+GET {{api}}/api/reportes/ventas
+
+### 6) Reporte de ventas (rol Coordinador)
+GET {{api}}/api/reportes/ventas?pagina=1&tamanoPagina=20
+Authorization: Bearer {{login.response.body.token}}
