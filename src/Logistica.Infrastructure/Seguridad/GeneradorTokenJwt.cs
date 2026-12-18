@@ -51,14 +51,14 @@ public sealed class GeneradorTokenJwt(IOptions<OpcionesJwt> opciones, TimeProvid
             IssuedAt = ahora.UtcDateTime,
             NotBefore = ahora.UtcDateTime,
             Expires = expira.UtcDateTime,
-            Subject = new ClaimsIdentity(
-            [
+            Subject = new ClaimsIdentity(new Claim[]
+            {
                 new Claim(ClaimsLogistica.Sujeto, usuario.Id.ToString()),
                 new Claim(ClaimsLogistica.Usuario, usuario.NombreUsuario),
                 new Claim(ClaimsLogistica.Nombre, usuario.NombreCompleto),
                 new Claim(ClaimsLogistica.Rol, usuario.Rol),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            ]),
+            }),
             SigningCredentials = new SigningCredentials(o.LlaveFirma(), SecurityAlgorithms.HmacSha256)
         };
 
