@@ -1,0 +1,99 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+flowchart LR
+  %% ===== Actores =====
+  OP(["👤 Operador / Coordinador<br/>(navegador)"])
+  ECOM(["🛒 E-commerce<br/>integrado (API)"])
+  CLI(["📧 Remitente<br/>(email / SMS)"])
+  DIAN[["🏛 Proveedor Facturación<br/>Electrónica (DIAN)<br/>3-10 s · caídas"]]
+
+  subgraph EDGE["Borde global"]
+    R53["Route 53<br/>logistica.com"]
+    WAF["AWS WAF<br/>OWASP · rate limit · geo"]
+    CF["CloudFront<br/>HTTPS · TLS 1.2+"]
+  end
+
+  S3WEB[("S3 frontend Angular<br/>privado · OAC")]
+
+  subgraph VPC["VPC 10.0.0.0/16 · 3 AZ"]
+    direction LR
+    subgraph PUB["Subredes públicas"]
+      NAT["NAT Gateway<br/>(salida a DIAN)"]
+    end
+    subgraph APP["Subredes privadas de aplicación"]
+      ALB["ALB interno<br/>(CloudFront VPC Origin)"]
+      API["ECS Fargate · API .NET 10<br/>min 2 · máx 12 tareas<br/>auto scaling CPU + req/target"]
+      RELAY["ECS Fargate · Outbox Relay"]
+      WPDF["Worker Documentos<br/>(PDF remesa + factura)"]
+      WDIAN["Worker DIAN<br/>backoff + jitter · circuit breaker"]
+      WNOT["Worker Notificaciones"]
+    end
+    subgraph DATA["Subredes privadas de datos"]
+      PROXY["RDS Proxy"]
+      RDS[("RDS SQL Server Multi-AZ<br/>Ventas · Consecutivo · Outbox<br/>cifrado KMS")]
+    end
+    VPCE["VPC Endpoints<br/>S3 · SQS · SNS · ECR · Logs · Secrets"]
+  end
+
+  subgraph ASYNC["Desacoplamiento (mensajería durable)"]
+    SNS{{"SNS · venta-registrada"}}
+    QPDF["SQS · documentos<br/>+ DLQ"]
+    QDIAN["SQS · facturacion-dian<br/>visibility 60 s · maxReceive 8<br/>+ DLQ"]
+    QNOT["SQS · notificaciones<br/>+ DLQ"]
+  end
+
+  S3DOC[("S3 custodia PDFs<br/>Object Lock (WORM) · versionado<br/>SSE-KMS · lifecycle → Glacier")]
+  DDB[("DynamoDB<br/>idempotencia por remesa+etapa<br/>TTL")]
+  SES["SES (email)"]
+  SMS["SNS (SMS)"]
+
+  subgraph SEC["Seguridad y observabilidad"]
+    SM["Secrets Manager<br/>BD · llave JWT · cred. DIAN"]
+    KMS["KMS (CMK)"]
+    IAM["IAM task roles<br/>mínimo privilegio"]
+    CW["CloudWatch<br/>logs · métricas · alarmas DLQ"]
+    XR["X-Ray / ADOT<br/>traza por N.º remesa"]
+  end
+
+  %% ===== Flujo síncrono (< 500 ms) =====
+  OP -- "1 HTTPS" --> R53 --> CF
+  ECOM -- "1 HTTPS + JWT" --> CF
+  WAF -. protege .- CF
+  CF -- "/* estáticos" --> S3WEB
+  CF == "2 /api/*" ==> ALB ==> API
+  API == "3 TX: valida + liquida + consecutivo<br/>+ INSERT venta + INSERT outbox" ==> PROXY ==> RDS
+  API == "4 201 · N.º remesa (p95 < 500 ms)" ==> ALB
+
+  %% ===== Flujo asíncrono =====
+  RELAY -- "5 lee outbox pendiente" --> PROXY
+  RELAY -- "6 publica evento" --> SNS
+  SNS --> QPDF
+  QPDF --> WPDF
+  WPDF -- "7 PDF guía + factura" --> S3DOC
+  WPDF -- "8 encola transmisión" --> QDIAN
+  QDIAN --> WDIAN
+  WDIAN -- "9 envía factura (NAT)" --> NAT --> DIAN
+  WDIAN -- "10 CUFE validado → PDF final" --> S3DOC
+  WDIAN -- "11 encola aviso" --> QNOT
+  QNOT --> WNOT
+  WNOT -- "12 URL prefirmada" --> SES --> CLI
+  WNOT --> SMS --> CLI
+
+  %% ===== Transversales (aplican a TODAS las tareas ECS) =====
+  WDIAN -. "dedupe remesa+etapa" .-> DDB
+  APP -. "secretos vía task role" .-> SM
+  APP -. "logs · métricas · trazas" .-> CW
+  SM -.- KMS
+  CW -.- XR
+
+  classDef sync stroke:#14286b,stroke-width:3px,fill:#e8edff;
+  classDef async stroke:#c47a00,stroke-width:2px,fill:#fff4dd;
+  classDef data fill:#eaf7ef,stroke:#1e8e4e;
+  class CF,ALB,API sync;
+  class SNS,QPDF,QDIAN,QNOT,RELAY,WPDF,WDIAN,WNOT async;
+  class RDS,S3DOC,DDB,S3WEB data;
