@@ -44,6 +44,40 @@ asíncrono, cada tarea Fargate sostiene ~100 llamadas concurrentes esperando sin
 escalado se hace por *backlog por tarea* (`ApproximateNumberOfMessagesVisible / tareas en ejecución`). Esa misma
 espera en Lambda se cobraría por cada segundo ocioso (ver ADR).
 
+## Ciclo de vida de la factura: reproceso automático, no manual
+
+Una práctica común en el sector es que, cuando falla la transmisión, un operador cambia el estado de la factura desde
+una consola para volver a impulsarla. Eso funciona con 50 envíos/min, pero a 5.000/min una caída de la DIAN de una
+hora deja **300.000 facturas** esperando intervención humana. El diseño separa los errores según quién debe resolverlos:
+
+```mermaid
+stateDiagram-v2
+    [*] --> PendienteDian: venta registrada (N.º DIAN asignado en la transacción)
+    PendienteDian --> Transmitiendo: Worker DIAN toma el mensaje
+    Transmitiendo --> Aceptada: CUFE recibido
+    Transmitiendo --> ErrorTransitorio: timeout, 5xx, 429, circuit breaker abierto
+    ErrorTransitorio --> Transmitiendo: reintento AUTOMÁTICO (backoff 30 s → 15 min)
+    ErrorTransitorio --> EnRevision: agotó 8 intentos (DLQ)
+    Transmitiendo --> Rechazada: rechazo de negocio (datos o NIT inválidos)
+    Rechazada --> EnRevision: requiere corrección humana
+    EnRevision --> PendienteDian: reimpulso desde la consola (redrive auditado)
+    Aceptada --> [*]
+```
+
+| Tipo de error | Ejemplo | Quién lo resuelve | Cómo |
+|---|---|---|---|
+| **Transitorio** | Timeout, HTTP 5xx o 429, DIAN caída | **El sistema** | Reintento con backoff exponencial + jitter y circuit breaker. Ningún humano interviene. |
+| **Persistente** | 8 intentos fallidos (la caída dura horas) | El sistema primero; luego soporte | El mensaje queda en la DLQ (14 días). Al volver la DIAN, **redrive masivo** con un clic. |
+| **De negocio** | Rechazo por datos del adquiriente | **Operación** | La consola de reproceso muestra solo estos casos. Se corrige y se reimpulsa con usuario y motivo auditados. |
+
+Así la consola deja de ser el mecanismo normal de recuperación y queda para los casos que de verdad necesitan criterio humano.
+
+**Numeración DIAN y contingencia (implementado en la prueba principal):** el número de factura se toma de la resolución
+DIAN parametrizada en BD (activable y desactivable). Cuando la principal se agota, vence o se desactiva, entra la
+resolución de **contingencia**, y el tablero del coordinador alerta al 90 % de consumo. Como el número se asigna en la
+misma transacción que la remesa, la venta nunca se detiene por la DIAN: la factura queda numerada en `PendienteDian` y
+se transmite cuando el proveedor responde.
+
 ## Seguridad y red
 
 - **VPC en 3 AZ** con tres capas de subred: públicas (solo NAT Gateway), privadas de aplicación (ECS, ALB interno) y privadas de datos (RDS, RDS Proxy). Ningún cómputo tiene IP pública.
@@ -66,4 +100,5 @@ espera en Lambda se cobraría por cada segundo ocioso (ver ADR).
   - **Compute Savings Plans** sobre el consumo base de la API; **instancias reservadas** para RDS.
   - S3 *lifecycle*: los PDFs pasan a *Glacier Instant Retrieval* tras 90 días y a *Deep Archive* tras 1 año, sin perder Object Lock.
   - Retención de logs: 30 días en caliente y exportación a S3 para auditoría.
+- **Evolución prevista, tarifa por trayecto:** en operación real las tarifas se cotizan por trayecto (origen → destino) desde BD. El puerto `IRepositorioParametros` ya recibe la consulta en un solo punto; agregar una tabla `TarifasTrayecto` con *fallback* a la tarifa general no toca el dominio. Para trayectos de alto volumen, la consulta podría cachearse en ElastiCache con invalidación por evento al editar la tarifa.
 - **Fuera de alcance a propósito:** ElastiCache (los parámetros tarifarios deben reflejarse al instante y su lectura es trivial para RDS) y EKS (ver ADR).

@@ -51,4 +51,6 @@ hay un solo paradigma de cómputo y un solo pipeline para el equipo; y los costo
 | Consistencia eventual (el PDF y la factura llegan segundos después) | La UI muestra el estado del documento: "Factura en validación DIAN". |
 | Duplicados por entrega *al menos una vez* | Escritura condicional en DynamoDB por `remesa#etapa` antes de cada efecto externo. |
 | DIAN caída por horas | Circuit breaker + DLQ con retención de 14 días + redrive. Alarma por antigüedad del mensaje. |
+| Resolución DIAN agotada en pleno pico | Contingencia automática + alerta al 90 % de consumo (implementado en la prueba principal). |
+| Reproceso manual de facturas no escala | Reintento automático de errores transitorios; la consola queda solo para rechazos de negocio. |
 | Costo fijo de NAT Gateway | VPC Endpoints para todo el tráfico AWS; el NAT solo lleva el tráfico a la DIAN. |
