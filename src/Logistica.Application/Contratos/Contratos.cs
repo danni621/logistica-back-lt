@@ -50,6 +50,19 @@ public sealed record TerceroDetalleDto(
 
 public sealed record PaqueteDetalleDto(decimal LargoM, decimal AnchoM, decimal AltoM, decimal VolumenM3, decimal PesoKg, decimal ValorDeclarado);
 
+/// <summary>Numeración DIAN impresa en la factura.</summary>
+public sealed record FacturaDto(
+    string NumeroFactura,
+    string Prefijo,
+    long Numero,
+    string NumeroResolucion,
+    long RangoDesde,
+    long RangoHasta,
+    DateOnly VigenciaDesde,
+    DateOnly VigenciaHasta,
+    bool EsContingencia,
+    string Estado);
+
 /// <summary>Detalle completo: alimenta la confirmación, la remesa (guía) y la factura.</summary>
 public sealed record EnvioDetalleDto(
     long NumeroRemesa,
@@ -59,11 +72,13 @@ public sealed record EnvioDetalleDto(
     TerceroDetalleDto Destinatario,
     PaqueteDetalleDto Paquete,
     LiquidacionDto Liquidacion,
-    TerceroDetalleDto TitularFactura);
+    TerceroDetalleDto TitularFactura,
+    FacturaDto? Factura);
 
 /// <summary>Fila del grid de reporte de ventas.</summary>
 public sealed record EnvioResumenDto(
     long NumeroRemesa,
+    string? NumeroFactura,
     DateTimeOffset FechaRegistro,
     string CiudadOrigen,
     string DireccionOrigen,
@@ -88,3 +103,19 @@ public sealed record ConfiguracionTarifasDto(
     IReadOnlyList<RangoValorDeclaradoDto> RangosValorDeclarado);
 
 public sealed record CiudadDto(string Codigo, string Nombre, string Departamento);
+
+/// <summary>Estado de una resolución DIAN para el tablero del coordinador.</summary>
+public sealed record ResolucionEstadoDto(
+    string NumeroResolucion,
+    string Prefijo,
+    long RangoDesde,
+    long RangoHasta,
+    long UltimoNumeroUsado,
+    long Disponibles,
+    decimal PorcentajeConsumo,
+    DateOnly VigenciaDesde,
+    DateOnly VigenciaHasta,
+    bool Activa,
+    bool EsContingencia,
+    string Estado,
+    bool Alerta);

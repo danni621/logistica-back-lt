@@ -62,6 +62,28 @@ CREATE TABLE dbo.Envios (
     ValorBruto DECIMAL(18,2) NOT NULL, PorcentajeValorDeclarado DECIMAL(9,4) NOT NULL,
     CargoValorDeclarado DECIMAL(18,2) NOT NULL, Subtotal DECIMAL(18,2) NOT NULL,
     PorcentajeIva DECIMAL(9,4) NOT NULL, Iva DECIMAL(18,2) NOT NULL, Total DECIMAL(18,2) NOT NULL,
-    FechaRegistro DATETIMEOFFSET NOT NULL, UsuarioRegistro NVARCHAR(50) NOT NULL
+    FechaRegistro DATETIMEOFFSET NOT NULL, UsuarioRegistro NVARCHAR(50) NOT NULL,
+    -- Fotografía de la numeración DIAN usada (va impresa en la factura)
+    FacturaPrefijo NVARCHAR(4) NOT NULL, FacturaNumero BIGINT NOT NULL, FacturaResolucion NVARCHAR(30) NOT NULL,
+    FacturaRangoDesde BIGINT NOT NULL, FacturaRangoHasta BIGINT NOT NULL,
+    FacturaVigenciaDesde DATE NOT NULL, FacturaVigenciaHasta DATE NOT NULL,
+    FacturaContingencia BIT NOT NULL, FacturaEstado NVARCHAR(20) NOT NULL,
+    CONSTRAINT UQ_Envios_Factura UNIQUE (FacturaPrefijo, FacturaNumero)
+);
+IF OBJECT_ID('dbo.ResolucionesFacturacion') IS NULL
+CREATE TABLE dbo.ResolucionesFacturacion (
+    Id                INT IDENTITY(1,1) PRIMARY KEY,
+    NumeroResolucion  NVARCHAR(30)  NOT NULL UNIQUE,
+    Prefijo           NVARCHAR(4)   NOT NULL,
+    RangoDesde        BIGINT        NOT NULL,
+    RangoHasta        BIGINT        NOT NULL,
+    UltimoNumeroUsado BIGINT        NOT NULL,      -- inicia en RangoDesde - 1
+    VigenciaDesde     DATE          NOT NULL,
+    VigenciaHasta     DATE          NOT NULL,
+    Activa            BIT           NOT NULL,      -- se activa / desactiva sin desplegar
+    EsContingencia    BIT           NOT NULL,      -- entra cuando la principal se agota, vence o desactiva
+    Descripcion       NVARCHAR(200) NULL,
+    CONSTRAINT CK_Resolucion_Rango CHECK (RangoDesde > 0 AND RangoHasta >= RangoDesde),
+    CONSTRAINT CK_Resolucion_Consecutivo CHECK (UltimoNumeroUsado >= RangoDesde - 1 AND UltimoNumeroUsado <= RangoHasta)
 );
 GO

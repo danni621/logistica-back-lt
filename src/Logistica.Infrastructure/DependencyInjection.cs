@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioParametros, RepositorioParametros>();
         services.AddScoped<IRepositorioCiudades, RepositorioCiudades>();
         services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
+        services.AddScoped<IRepositorioResoluciones, RepositorioResoluciones>();
         services.AddScoped<SembradorDatos>();
 
         // Adaptadores sin estado: Singleton.

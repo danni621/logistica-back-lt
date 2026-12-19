@@ -80,6 +80,19 @@ public static class DatosSemilla
         ("99001", "Puerto Carreño", "Vichada"),
     ];
 
+    /// <summary>
+    /// Resoluciones DIAN de ejemplo (números ficticios). La principal se consume primero; al agotarse
+    /// o vencerse entra la de contingencia. Para la demo, ver database/03_demo_contingencia_dian.sql.
+    /// </summary>
+    public static readonly (string Resolucion, string Prefijo, long Desde, long Hasta, DateOnly VigenciaDesde,
+        DateOnly VigenciaHasta, bool Contingencia, string Descripcion)[] Resoluciones =
+    [
+        ("18764000001234", "FELE", 1, 5_000, new DateOnly(2026, 1, 1), new DateOnly(2027, 12, 31), false,
+            "Resolución principal de facturación electrónica"),
+        ("18764000005678", "FECO", 1, 1_000, new DateOnly(2026, 1, 1), new DateOnly(2027, 12, 31), true,
+            "Resolución de contingencia"),
+    ];
+
     /// <summary>Usuarios de prueba. La contraseña se hashea (PBKDF2) antes de insertarse.</summary>
     public static readonly (string Usuario, string Contrasena, string NombreCompleto, string Rol)[] Usuarios =
     [

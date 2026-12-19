@@ -1,6 +1,7 @@
 using Logistica.Application.Contratos;
 using Logistica.Domain.Catalogos;
 using Logistica.Domain.Envios;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 using Logistica.Domain.Usuarios;
 
@@ -12,8 +13,8 @@ namespace Logistica.Application.Puertos.Salida;
 public interface IRepositorioEnvios
 {
     /// <summary>
-    /// Persiste el envío asignándole el siguiente número de remesa del consecutivo en BD,
-    /// dentro de una misma transacción (sin huecos ni duplicados).
+    /// Persiste el envío asignándole, en UNA misma transacción, el siguiente número de remesa
+    /// y el siguiente número de factura de la resolución DIAN vigente (principal o contingencia).
     /// </summary>
     Task<Envio> RegistrarAsync(Envio envio, CancellationToken ct);
 
@@ -26,6 +27,11 @@ public interface IRepositorioParametros
 {
     /// <summary>Lee la parametrización vigente directamente de BD (sin caché: los cambios aplican de inmediato).</summary>
     Task<ParametrosTarifa> ObtenerVigentesAsync(CancellationToken ct);
+}
+
+public interface IRepositorioResoluciones
+{
+    Task<IReadOnlyList<ResolucionFacturacion>> ListarAsync(CancellationToken ct);
 }
 
 public interface IRepositorioCiudades

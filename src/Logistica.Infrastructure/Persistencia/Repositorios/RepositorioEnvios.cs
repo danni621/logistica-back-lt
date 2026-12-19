@@ -2,28 +2,30 @@ using Logistica.Application.Contratos;
 using Logistica.Application.Puertos.Salida;
 using Logistica.Domain.Comun;
 using Logistica.Domain.Envios;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 using Logistica.Infrastructure.Persistencia.Modelos;
 using Logistica.Infrastructure.Persistencia.Semilla;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Logistica.Infrastructure.Persistencia.Repositorios;
 
 /// <summary>Adaptador de salida EF Core para el agregado Envío.</summary>
-public sealed class RepositorioEnvios(LogisticaDbContext db) : IRepositorioEnvios
+public sealed class RepositorioEnvios(LogisticaDbContext db, ILogger<RepositorioEnvios> logger) : IRepositorioEnvios
 {
     public async Task<Envio> RegistrarAsync(Envio envio, CancellationToken ct)
     {
         // La estrategia de reintentos de SQL Server exige envolver la transacción manual en ExecuteAsync.
         // El bloque es re-ejecutable: limpia el ChangeTracker y solo toca el dominio tras el commit.
         var estrategia = db.Database.CreateExecutionStrategy();
-        var numero = await estrategia.ExecuteAsync(async () =>
+        var (numero, factura) = await estrategia.ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-            // UPDATE atómico con bloqueo de fila: dos ventas concurrentes nunca obtienen el mismo número
-            // y, al ir en la misma transacción que el INSERT, un rollback no deja huecos en la numeración.
+            // 1) Remesa: UPDATE atómico con bloqueo de fila. Dos ventas concurrentes nunca obtienen el mismo
+            //    número y, al ir en la misma transacción que el INSERT, un rollback no deja huecos.
             var siguiente = await db.Database
                 .SqlQuery<long>($"""
                     UPDATE dbo.Consecutivos WITH (ROWLOCK, UPDLOCK)
@@ -37,13 +39,31 @@ public sealed class RepositorioEnvios(LogisticaDbContext db) : IRepositorioEnvio
                 throw new ConfiguracionInvalidaException(
                     $"No existe el consecutivo '{DatosSemilla.ConsecutivoRemesa}' en la tabla Consecutivos.");
 
-            db.Envios.Add(ARegistro(envio, siguiente[0]));
+            // 2) Factura: se bloquean las resoluciones activas (UPDLOCK + HOLDLOCK) y la REGLA de cuál usar
+            //    (principal → contingencia) la decide el dominio, no el SQL.
+            var registros = await db.Resoluciones
+                .FromSql($"SELECT * FROM dbo.ResolucionesFacturacion WITH (UPDLOCK, HOLDLOCK) WHERE Activa = 1")
+                .ToListAsync(ct);
+            var resoluciones = registros.Select(ADominio).ToList();
+            var datos = SelectorResolucion.Emitir(resoluciones, SelectorResolucion.FechaColombia(envio.FechaRegistro));
+
+            var usada = resoluciones.Single(r => r.NumeroResolucion == datos.NumeroResolucion);
+            registros.Single(r => r.Id == usada.Id).UltimoNumeroUsado = usada.UltimoNumeroUsado;
+
+            db.Envios.Add(ARegistro(envio, siguiente[0], datos));
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return siguiente[0];
+
+            if (datos.EsContingencia || usada.RequiereAlerta)
+                logger.LogWarning(
+                    "Facturación DIAN: resolución {Resolucion} ({Tipo}) al {Consumo}% con {Disponibles} números disponibles.",
+                    usada.NumeroResolucion, usada.EsContingencia ? "CONTINGENCIA" : "principal",
+                    usada.PorcentajeConsumo, usada.Disponibles);
+
+            return (siguiente[0], datos);
         });
 
-        envio.AsignarNumeroRemesa(numero);
+        envio.AsignarNumeracion(numero, factura);
         return envio;
     }
 
@@ -66,7 +86,7 @@ public sealed class RepositorioEnvios(LogisticaDbContext db) : IRepositorioEnvio
 
     // ---------- Traducción dominio <-> persistencia ----------
 
-    private static EnvioRegistro ARegistro(Envio e, long numero) => new()
+    private static EnvioRegistro ARegistro(Envio e, long numero, DatosFactura f) => new()
     {
         Id = e.Id,
         NumeroRemesa = numero,
@@ -87,7 +107,16 @@ public sealed class RepositorioEnvios(LogisticaDbContext db) : IRepositorioEnvio
         Iva = e.Liquidacion.Iva,
         Total = e.Liquidacion.Total,
         FechaRegistro = e.FechaRegistro,
-        UsuarioRegistro = e.UsuarioRegistro
+        UsuarioRegistro = e.UsuarioRegistro,
+        FacturaPrefijo = f.Prefijo,
+        FacturaNumero = f.Numero,
+        FacturaResolucion = f.NumeroResolucion,
+        FacturaRangoDesde = f.RangoDesde,
+        FacturaRangoHasta = f.RangoHasta,
+        FacturaVigenciaDesde = f.VigenciaDesde,
+        FacturaVigenciaHasta = f.VigenciaHasta,
+        FacturaContingencia = f.EsContingencia,
+        FacturaEstado = f.Estado.ToString()
     };
 
     private static TerceroRegistro ARegistro(Tercero t) => new()
@@ -109,7 +138,14 @@ public sealed class RepositorioEnvios(LogisticaDbContext db) : IRepositorioEnvio
         new Dimensiones(r.LargoM, r.AnchoM, r.AltoM), r.ValorDeclarado,
         new Liquidacion(r.VolumenM3, r.KgAdicionales, r.ValorBruto, r.PorcentajeValorDeclarado,
             r.CargoValorDeclarado, r.Subtotal, r.PorcentajeIva, r.Iva, r.Total),
-        r.FechaRegistro, r.UsuarioRegistro);
+        r.FechaRegistro, r.UsuarioRegistro,
+        new DatosFactura(r.FacturaPrefijo, r.FacturaNumero, r.FacturaResolucion, r.FacturaRangoDesde,
+            r.FacturaRangoHasta, r.FacturaVigenciaDesde, r.FacturaVigenciaHasta, r.FacturaContingencia,
+            Enum.Parse<EstadoFactura>(r.FacturaEstado)));
+
+    internal static ResolucionFacturacion ADominio(ResolucionFacturacionRegistro r) => new(
+        r.Id, r.NumeroResolucion, r.Prefijo, r.RangoDesde, r.RangoHasta, r.UltimoNumeroUsado,
+        r.VigenciaDesde, r.VigenciaHasta, r.Activa, r.EsContingencia);
 
     private static Tercero ADominio(TerceroRegistro t) => new(
         new DocumentoIdentidad(Enum.Parse<TipoDocumento>(t.TipoDocumento), t.NumeroDocumento),

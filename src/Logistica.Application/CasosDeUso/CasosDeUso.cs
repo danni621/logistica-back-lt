@@ -4,6 +4,7 @@ using Logistica.Application.Puertos.Entrada;
 using Logistica.Application.Puertos.Salida;
 using Logistica.Domain.Comun;
 using Logistica.Domain.Envios;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 
 namespace Logistica.Application.CasosDeUso;
@@ -103,5 +104,29 @@ public sealed class ReporteVentas(IRepositorioEnvios envios) : IReporteVentas
         return new PaginaResultado<EnvioResumenDto>(
             resultado.Items.Select(e => e.AResumen()).ToList(),
             resultado.Pagina, resultado.TamanoPagina, resultado.TotalRegistros);
+    }
+}
+
+/// <summary>Tablero de resoluciones DIAN: consumo, vigencia y cuál está emitiendo ahora.</summary>
+public sealed class ConsultarResoluciones(IRepositorioResoluciones resoluciones, TimeProvider reloj) : IConsultarResoluciones
+{
+    public async Task<IReadOnlyList<ResolucionEstadoDto>> EjecutarAsync(CancellationToken ct)
+    {
+        var lista = await resoluciones.ListarAsync(ct);
+        var hoy = SelectorResolucion.FechaColombia(reloj.GetUtcNow());
+        var enUso = SelectorResolucion.Seleccionar(lista, hoy);
+
+        return lista
+            .OrderBy(r => r.EsContingencia).ThenBy(r => r.VigenciaDesde)
+            .Select(r =>
+            {
+                var estado = ReferenceEquals(r, enUso) ? EstadoResolucion.EnUso : r.EstadoPropio(hoy);
+                var alerta = estado == EstadoResolucion.EnUso
+                             && (r.RequiereAlerta || r.EsContingencia || r.VigenciaHasta <= hoy.AddDays(30));
+                return new ResolucionEstadoDto(r.NumeroResolucion, r.Prefijo, r.RangoDesde, r.RangoHasta,
+                    r.UltimoNumeroUsado, r.Disponibles, r.PorcentajeConsumo, r.VigenciaDesde, r.VigenciaHasta,
+                    r.Activa, r.EsContingencia, estado.ToString(), alerta);
+            })
+            .ToList();
     }
 }

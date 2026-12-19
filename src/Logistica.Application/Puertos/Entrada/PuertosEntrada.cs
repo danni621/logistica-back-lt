@@ -39,3 +39,8 @@ public interface IReporteVentas
 {
     Task<PaginaResultado<EnvioResumenDto>> EjecutarAsync(int pagina, int tamanoPagina, CancellationToken ct);
 }
+
+public interface IConsultarResoluciones
+{
+    Task<IReadOnlyList<ResolucionEstadoDto>> EjecutarAsync(CancellationToken ct);
+}

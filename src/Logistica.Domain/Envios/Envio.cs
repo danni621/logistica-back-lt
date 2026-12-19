@@ -1,4 +1,5 @@
 using Logistica.Domain.Comun;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 
 namespace Logistica.Domain.Envios;
@@ -20,12 +21,14 @@ public sealed class Envio
     public Liquidacion Liquidacion { get; }
     public DateTimeOffset FechaRegistro { get; }
     public string UsuarioRegistro { get; }
+    /// <summary>Numeración DIAN de la factura (se asigna en la misma transacción que la remesa).</summary>
+    public DatosFactura? Factura { get; private set; }
 
     public Tercero TitularFactura => Remitente;
 
     private Envio(Guid id, long? numeroRemesa, Tercero remitente, Tercero destinatario, decimal pesoKg,
         Dimensiones dimensiones, decimal valorDeclarado, Liquidacion liquidacion,
-        DateTimeOffset fechaRegistro, string usuarioRegistro)
+        DateTimeOffset fechaRegistro, string usuarioRegistro, DatosFactura? factura = null)
     {
         Id = id;
         NumeroRemesa = numeroRemesa;
@@ -37,6 +40,7 @@ public sealed class Envio
         Liquidacion = liquidacion;
         FechaRegistro = fechaRegistro;
         UsuarioRegistro = usuarioRegistro;
+        Factura = factura;
     }
 
     /// <summary>Crea la venta liquidándola con los parámetros vigentes. Lanza excepción si viola una regla.</summary>
@@ -59,17 +63,24 @@ public sealed class Envio
     /// <summary>Reconstituye un envío ya persistido (lo usa el adaptador de persistencia).</summary>
     public static Envio Reconstituir(Guid id, long numeroRemesa, Tercero remitente, Tercero destinatario,
         decimal pesoKg, Dimensiones dimensiones, decimal valorDeclarado, Liquidacion liquidacion,
-        DateTimeOffset fechaRegistro, string usuarioRegistro) =>
+        DateTimeOffset fechaRegistro, string usuarioRegistro, DatosFactura factura) =>
         new(id, numeroRemesa, remitente, destinatario, pesoKg, dimensiones, valorDeclarado, liquidacion,
-            fechaRegistro, usuarioRegistro);
+            fechaRegistro, usuarioRegistro, factura);
 
-    /// <summary>El número lo entrega el consecutivo de BD; solo puede asignarse una vez.</summary>
-    public void AsignarNumeroRemesa(long numero)
+    /// <summary>
+    /// Asigna la numeración que entregan los consecutivos de BD (remesa y resolución DIAN).
+    /// Solo puede hacerse una vez.
+    /// </summary>
+    public void AsignarNumeracion(long numeroRemesa, DatosFactura factura)
     {
+        ArgumentNullException.ThrowIfNull(factura);
         if (NumeroRemesa is not null)
             throw new ReglaNegocioException("REMESA_YA_ASIGNADA", "El envío ya tiene número de remesa.");
-        if (numero <= 0)
+        if (numeroRemesa <= 0)
             throw new ReglaNegocioException("REMESA_INVALIDA", "El número de remesa debe ser positivo.");
-        NumeroRemesa = numero;
+        if (factura.Numero < factura.RangoDesde || factura.Numero > factura.RangoHasta)
+            throw new ReglaNegocioException("FACTURA_FUERA_DE_RANGO", "El número de factura está fuera del rango autorizado.");
+        NumeroRemesa = numeroRemesa;
+        Factura = factura;
     }
 }

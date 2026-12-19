@@ -55,6 +55,18 @@ public sealed class SembradorDatos(LogisticaDbContext db, IHasherContrasena hash
             insertados++;
         }
 
+        var resoluciones = await db.Resoluciones.Select(r => r.NumeroResolucion).ToHashSetAsync(ct);
+        foreach (var r in DatosSemilla.Resoluciones.Where(r => !resoluciones.Contains(r.Resolucion)))
+        {
+            db.Resoluciones.Add(new ResolucionFacturacionRegistro
+            {
+                NumeroResolucion = r.Resolucion, Prefijo = r.Prefijo, RangoDesde = r.Desde, RangoHasta = r.Hasta,
+                UltimoNumeroUsado = r.Desde - 1, VigenciaDesde = r.VigenciaDesde, VigenciaHasta = r.VigenciaHasta,
+                Activa = true, EsContingencia = r.Contingencia, Descripcion = r.Descripcion
+            });
+            insertados++;
+        }
+
         if (!await db.Consecutivos.AnyAsync(c => c.Codigo == DatosSemilla.ConsecutivoRemesa, ct))
         {
             db.Consecutivos.Add(new ConsecutivoRegistro

@@ -12,6 +12,7 @@ public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> opti
     public DbSet<CiudadRegistro> Ciudades => Set<CiudadRegistro>();
     public DbSet<UsuarioRegistro> Usuarios => Set<UsuarioRegistro>();
     public DbSet<ConsecutivoRegistro> Consecutivos => Set<ConsecutivoRegistro>();
+    public DbSet<ResolucionFacturacionRegistro> Resoluciones => Set<ResolucionFacturacionRegistro>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -39,6 +40,10 @@ public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> opti
 
             e.OwnsOne(x => x.Remitente, t => ConfigurarTercero(t, "Remitente"));
             e.OwnsOne(x => x.Destinatario, t => ConfigurarTercero(t, "Destinatario"));
+            e.Property(x => x.FacturaPrefijo).HasMaxLength(4).IsRequired();
+            e.Property(x => x.FacturaResolucion).HasMaxLength(30).IsRequired();
+            e.Property(x => x.FacturaEstado).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.FacturaPrefijo, x.FacturaNumero }).IsUnique(); // nunca dos facturas con el mismo número
             e.Navigation(x => x.Remitente).IsRequired();
             e.Navigation(x => x.Destinatario).IsRequired();
         });
@@ -81,6 +86,21 @@ public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> opti
             e.Property(x => x.NombreCompleto).HasMaxLength(150).IsRequired();
             e.Property(x => x.Rol).HasMaxLength(30).IsRequired();
             e.Property(x => x.HashContrasena).HasMaxLength(300).IsRequired();
+        });
+
+        mb.Entity<ResolucionFacturacionRegistro>(e =>
+        {
+            e.ToTable("ResolucionesFacturacion", t =>
+            {
+                t.HasCheckConstraint("CK_Resolucion_Rango", "[RangoDesde] > 0 AND [RangoHasta] >= [RangoDesde]");
+                t.HasCheckConstraint("CK_Resolucion_Consecutivo",
+                    "[UltimoNumeroUsado] >= [RangoDesde] - 1 AND [UltimoNumeroUsado] <= [RangoHasta]");
+            });
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.NumeroResolucion).IsUnique();
+            e.Property(x => x.NumeroResolucion).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Prefijo).HasMaxLength(4).IsRequired();
+            e.Property(x => x.Descripcion).HasMaxLength(200);
         });
 
         mb.Entity<ConsecutivoRegistro>(e =>

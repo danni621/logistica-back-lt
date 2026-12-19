@@ -1,6 +1,7 @@
 using Logistica.Application.Puertos.Salida;
 using Logistica.Domain.Catalogos;
 using Logistica.Domain.Comun;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 using Logistica.Domain.Usuarios;
 using Logistica.Infrastructure.Persistencia.Semilla;
@@ -52,4 +53,10 @@ public sealed class RepositorioUsuarios(LogisticaDbContext db) : IRepositorioUsu
         var u = await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(x => x.NombreUsuario == nombreUsuario, ct);
         return u is null ? null : new Usuario(u.Id, u.NombreUsuario, u.NombreCompleto, u.Rol, u.HashContrasena, u.Activo);
     }
+}
+
+public sealed class RepositorioResoluciones(LogisticaDbContext db) : IRepositorioResoluciones
+{
+    public async Task<IReadOnlyList<ResolucionFacturacion>> ListarAsync(CancellationToken ct) =>
+        (await db.Resoluciones.AsNoTracking().ToListAsync(ct)).Select(RepositorioEnvios.ADominio).ToList();
 }

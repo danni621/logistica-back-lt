@@ -76,7 +76,8 @@ public sealed class EnviosController(IRegistrarEnvio registrar, ICotizarEnvio co
     [EndpointSummary("Registra la venta: revalida, liquida en el dominio y asigna el número de remesa.")]
     [EndpointDescription(
         "422 VALOR_DECLARADO_EXCEDIDO si el valor declarado supera el tope; " +
-        "422 VOLUMEN_EXCEDIDO si L×A×H supera el límite; 400 DATOS_INVALIDOS con el detalle por campo.")]
+        "422 VOLUMEN_EXCEDIDO si L×A×H supera el límite; 422 SIN_RESOLUCION_VIGENTE si no hay numeración DIAN " +
+        "disponible (ni principal ni contingencia); 400 DATOS_INVALIDOS con el detalle por campo.")]
     [ProducesResponseType<EnvioDetalleDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
@@ -109,6 +110,24 @@ public sealed class ReportesController(IReporteVentas reporte) : ControllerBase
     public async Task<ActionResult<PaginaResultado<EnvioResumenDto>>> Ventas(
         [FromQuery] int pagina = 1, [FromQuery] int tamanoPagina = 20, CancellationToken ct = default) =>
         Ok(await reporte.EjecutarAsync(pagina, tamanoPagina, ct));
+}
+
+[ApiController]
+[Authorize(Policy = Politicas.Reportes)]
+[Route("api/facturacion")]
+[Produces("application/json")]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+public sealed class FacturacionController(IConsultarResoluciones consultar) : ControllerBase
+{
+    [HttpGet("resoluciones")]
+    [EndpointSummary("Estado de las resoluciones DIAN: cuál emite ahora, consumo, vigencia y alertas.")]
+    [ProducesResponseType<IReadOnlyList<ResolucionEstadoDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ResolucionEstadoDto>>> Resoluciones(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await consultar.EjecutarAsync(ct));
+    }
 }
 
 public static class Politicas

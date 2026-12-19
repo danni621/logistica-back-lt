@@ -1,5 +1,6 @@
 using Logistica.Domain.Comun;
 using Logistica.Domain.Envios;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 
 namespace Logistica.Domain.Tests;
@@ -34,10 +35,13 @@ public sealed class EnvioYObjetosDeValorTests
         var envio = Envio.Registrar(Remitente(), Destinatario(), 4m, new Dimensiones(0.4m, 0.3m, 0.2m), 80_000m,
             Parametros.PorDefecto(), new LiquidadorEnvio(), DateTimeOffset.UtcNow, "operador");
 
-        envio.AsignarNumeroRemesa(1_000_001);
+        var factura = new DatosFactura("FELE", 1, "18764000001234", 1, 5000,
+            new DateOnly(2026, 1, 1), new DateOnly(2027, 12, 31), false, EstadoFactura.PendienteDian);
+        envio.AsignarNumeracion(1_000_001, factura);
 
         Assert.Equal(1_000_001, envio.NumeroRemesa);
-        Assert.Throws<ReglaNegocioException>(() => envio.AsignarNumeroRemesa(1_000_002));
+        Assert.Equal("FELE1", envio.Factura!.NumeroCompleto);
+        Assert.Throws<ReglaNegocioException>(() => envio.AsignarNumeracion(1_000_002, factura));
     }
 
     [Theory]

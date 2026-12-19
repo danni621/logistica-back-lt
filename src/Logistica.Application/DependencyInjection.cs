@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IRegistrarEnvio, RegistrarEnvio>();
         services.AddScoped<IConsultarEnvio, ConsultarEnvio>();
         services.AddScoped<IReporteVentas, ReporteVentas>();
+        services.AddScoped<IConsultarResoluciones, ConsultarResoluciones>();
         return services;
     }
 }

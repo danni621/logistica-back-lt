@@ -4,6 +4,7 @@ using Logistica.Application.Puertos.Salida;
 using Logistica.Domain.Catalogos;
 using Logistica.Domain.Comun;
 using Logistica.Domain.Envios;
+using Logistica.Domain.Facturacion;
 using Logistica.Domain.Tarifas;
 using Logistica.Domain.Usuarios;
 
@@ -16,10 +17,16 @@ internal sealed class EnviosEnMemoria : IRepositorioEnvios
 {
     private long _consecutivo = 1_000_000;
     public List<Envio> Guardados { get; } = [];
+    public List<ResolucionFacturacion> Resoluciones { get; } =
+    [
+        new(1, "18764000001234", "FELE", 1, 5_000, 0, new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31), true, false),
+        new(2, "18764000005678", "FECO", 1, 1_000, 0, new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31), true, true),
+    ];
 
     public Task<Envio> RegistrarAsync(Envio envio, CancellationToken ct)
     {
-        envio.AsignarNumeroRemesa(++_consecutivo);
+        var factura = SelectorResolucion.Emitir(Resoluciones, SelectorResolucion.FechaColombia(envio.FechaRegistro));
+        envio.AsignarNumeracion(++_consecutivo, factura);
         Guardados.Add(envio);
         return Task.FromResult(envio);
     }
@@ -70,6 +77,9 @@ public sealed class RegistrarEnvioTests
 
         Assert.Equal(1_000_001, primera.NumeroRemesa);
         Assert.Equal(1_000_002, segunda.NumeroRemesa);
+        Assert.Equal("FELE1", primera.Factura!.NumeroFactura);
+        Assert.Equal("FELE2", segunda.Factura!.NumeroFactura);
+        Assert.Equal("PendienteDian", primera.Factura.Estado);
         Assert.Equal(54_085.50m, primera.Liquidacion.Total);
         Assert.Equal("María Peña Núñez", primera.TitularFactura.NombreCompleto);
         Assert.Equal("Bogotá D.C.", primera.Remitente.Ciudad);
