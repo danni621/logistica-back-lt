@@ -2,7 +2,7 @@
 
 | # | Entregable | Archivo |
 |---|---|---|
-| 1 | Diagrama de arquitectura AWS (una sola solución: VPC, flujo síncrono < 500 ms y flujo asíncrono PDF → DIAN → notificación) | [01-arquitectura-aws.md](01-arquitectura-aws.md) · [PNG](diagrama-arquitectura.png) · [fuente Mermaid](diagrama-arquitectura.mmd) |
+| 1 | Diagrama de arquitectura AWS (una sola solución: VPC, flujo síncrono < 500 ms y flujo asíncrono PDF → DIAN → notificación) | [01-arquitectura-aws.md](01-arquitectura-aws.md) · [PNG](diagrama-arquitectura.png) · [fuente Draw.io](diagrama-arquitectura.drawio) |
 | 2 | Justificación técnica (ADR): ECS Fargate frente a Lambda o EKS, y SQS + Outbox | [02-ADR-001-computo-y-desacoplamiento.md](02-ADR-001-computo-y-desacoplamiento.md) |
 | 3 | Hoja de ruta de liberación DEV → QA → PROD (tabla de la sección 4) | [03-hoja-ruta-sdlc-azure-devops.md](03-hoja-ruta-sdlc-azure-devops.md) · [pipeline de ejemplo](azure-pipelines.ejemplo.yml) |
 

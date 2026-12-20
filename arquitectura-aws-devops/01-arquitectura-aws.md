@@ -5,8 +5,7 @@
 
 ![Diagrama de arquitectura AWS](diagrama-arquitectura.png)
 
-Fuente editable: [`diagrama-arquitectura.mmd`](diagrama-arquitectura.mmd) (Mermaid, se ve en GitHub y Azure DevOps).
-Para regenerar la imagen: `npx @mermaid-js/mermaid-cli -i diagrama-arquitectura.mmd -o diagrama-arquitectura.png`.
+Fuente editable: [`diagrama-arquitectura.drawio`](diagrama-arquitectura.drawio). Se abre en [app.diagrams.net](https://app.diagrams.net) o en la extensión *Draw.io Integration* de VS Code, con los íconos oficiales de AWS (librería AWS 2023).
 
 ## Flujo síncrono: registro de la venta (objetivo p95 < 500 ms)
 
