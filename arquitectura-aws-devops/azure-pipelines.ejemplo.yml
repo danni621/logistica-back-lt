@@ -14,14 +14,13 @@ stages:
     steps:
     - task: UseDotNet@2
       inputs: { version: '10.0.x' }
-    - script: dotnet test backend/Logistica.slnx -c Release --collect:"XPlat Code Coverage"
+    - script: dotnet test Logistica.slnx -c Release --collect:"XPlat Code Coverage"
       displayName: 'Backend: build + pruebas xUnit'
-    - script: cd frontend && npm ci && npx ng test --watch=false && npx ng build
-      displayName: 'Frontend: pruebas + build'
-    - script: dotnet list backend/Logistica.slnx package --vulnerable --include-transitive && cd frontend && npm audit --audit-level=high
+    # El frontend vive en su propio repositorio con su pipeline (npm ci → ng test → ng build → S3 + invalidación CloudFront).
+    - script: dotnet list Logistica.slnx package --vulnerable --include-transitive
       displayName: 'SCA: dependencias vulnerables'
     # SonarQubePrepare / Analyze / Publish (quality gate) …
-    - script: dotnet tool restore && dotnet ef migrations script --idempotent -p backend/src/Logistica.Infrastructure -s backend/src/Logistica.Api -o $(Build.ArtifactStagingDirectory)/migracion.sql
+    - script: dotnet tool restore && dotnet ef migrations script --idempotent -p src/Logistica.Infrastructure -s src/Logistica.Api -o $(Build.ArtifactStagingDirectory)/migracion.sql
       displayName: 'Script de migración idempotente'
     # Docker build + escaneo Trivy + push a ECR (conexión de servicio AWS por OIDC) …
     - publish: $(Build.ArtifactStagingDirectory)

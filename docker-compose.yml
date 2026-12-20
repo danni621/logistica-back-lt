@@ -19,7 +19,7 @@ services:
       retries: 10
 
   api:
-    build: ./backend
+    build: .
     container_name: logistica-api
     depends_on:
       sqlserver:
