@@ -57,6 +57,8 @@ public sealed class LiquidadorEnvioTests
     [InlineData("5.01", "47000")]  // una fracción de kg adicional se cobra como kg completo
     [InlineData("6", "47000")]
     [InlineData("6.5", "49000")]
+    [InlineData("10", "55000")]
+    [InlineData("5.3", "47000")]
     public void Calcula_valor_bruto_por_peso(string peso, string esperado)
     {
         var r = _sut.Liquidar(D(peso), Caja(), 50_000m, Parametros.PorDefecto());
