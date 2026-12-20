@@ -50,19 +50,8 @@ Una práctica común en el sector es que, cuando falla la transmisión, un opera
 una consola para volver a impulsarla. Eso funciona con 50 envíos/min, pero a 5.000/min una caída de la DIAN de una
 hora deja **300.000 facturas** esperando intervención humana. El diseño separa los errores según quién debe resolverlos:
 
-```mermaid
-stateDiagram-v2
-    [*] --> PendienteDian: venta registrada (N.º DIAN asignado en la transacción)
-    PendienteDian --> Transmitiendo: Worker DIAN toma el mensaje
-    Transmitiendo --> Aceptada: CUFE recibido
-    Transmitiendo --> ErrorTransitorio: timeout, 5xx, 429, circuit breaker abierto
-    ErrorTransitorio --> Transmitiendo: reintento AUTOMÁTICO (backoff 30 s → 15 min)
-    ErrorTransitorio --> EnRevision: agotó 8 intentos (DLQ)
-    Transmitiendo --> Rechazada: rechazo de negocio (datos o NIT inválidos)
-    Rechazada --> EnRevision: requiere corrección humana
-    EnRevision --> PendienteDian: reimpulso desde la consola (redrive auditado)
-    Aceptada --> [*]
-```
+Estados de la factura: `PendienteDian` → `Transmitiendo` → `Aceptada`. Ante una falla temporal pasa a `ErrorTransitorio` y se reintenta sola;
+tras 8 intentos queda en `EnRevision` (DLQ). Un rechazo de negocio lleva a `Rechazada` → `EnRevision`, y desde ahí la consola la reimpulsa a `PendienteDian`.
 
 | Tipo de error | Ejemplo | Quién lo resuelve | Cómo |
 |---|---|---|---|
