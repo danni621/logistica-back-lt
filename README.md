@@ -1,5 +1,7 @@
 # Logística API: .NET 10 · Arquitectura hexagonal · JWT · SQL Server
 
+[![CI](https://github.com/danni621/logistica-back-lt/actions/workflows/ci.yml/badge.svg)](https://github.com/danni621/logistica-back-lt/actions/workflows/ci.yml) ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927) ![Arquitectura](https://img.shields.io/badge/arquitectura-hexagonal-0b7285)
+
 API REST de **admisión, liquidación, facturación y consulta de envíos** (prueba técnica de Líder Técnico Full Stack).
 
 > 🖥️ Frontend Angular 22: **https://github.com/danni621/logistica-front-lt**
