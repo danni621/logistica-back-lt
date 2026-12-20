@@ -1,6 +1,8 @@
-# Esqueleto de referencia (no exhaustivo): un artefacto inmutable que se promueve DEV → QA → PROD.
-trigger: { branches: { include: [ main ] } }
-pr: { branches: { include: [ main ] } }
+# Esqueleto de referencia (no exhaustivo), alineado con el modelo de ramas de la hoja de ruta:
+#   feature/* --PR (aprueba el LT)--> release/* --merge del LT--> desarrollo --> qa --> produccion
+# Lo configura el equipo DevOps; los ambientes tienen aprobaciones (DEV: LT · QA: LT · PROD: ventana del comité).
+trigger: { branches: { include: [ release/*, desarrollo, qa, produccion ] } }
+pr: { branches: { include: [ release/* ] } }   # Propuesta de mejora: validar build + pruebas + Veracode en el PR, antes del merge
 
 variables:
   imagen: 'logistica-api'
@@ -19,7 +21,7 @@ stages:
     # El frontend vive en su propio repositorio con su pipeline (npm ci → ng test → ng build → S3 + invalidación CloudFront).
     - script: dotnet list Logistica.slnx package --vulnerable --include-transitive
       displayName: 'SCA: dependencias vulnerables'
-    # SonarQubePrepare / Analyze / Publish (quality gate) …
+    # Veracode (análisis de seguridad): si reporta vulnerabilidades el cambio no avanza …
     - script: dotnet tool restore && dotnet ef migrations script --idempotent -p src/Logistica.Infrastructure -s src/Logistica.Api -o $(Build.ArtifactStagingDirectory)/migracion.sql
       displayName: 'Script de migración idempotente'
     # Docker build + escaneo Trivy + push a ECR (conexión de servicio AWS por OIDC) …
@@ -28,22 +30,22 @@ stages:
 
 - stage: DEV
   dependsOn: CI
-  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/desarrollo'))
   jobs:
   - deployment: desplegar
-    environment: logistica-dev          # sin aprobación: despliegue continuo
+    environment: logistica-dev          # aprobación del líder técnico
     strategy: { runOnce: { deploy: { steps: [ { script: echo "ECS rolling update + smoke test" } ] } } }
 
 - stage: QA
   dependsOn: DEV
   jobs:
   - deployment: desplegar
-    environment: logistica-qa           # approval del líder técnico
+    environment: logistica-qa           # merge del LT tras el OK de QA en desarrollo; pruebas de carga y estrés
     strategy: { runOnce: { deploy: { steps: [ { script: echo "Migración + despliegue + Playwright + k6 + ZAP" } ] } } }
 
 - stage: PROD
   dependsOn: QA
   jobs:
   - deployment: desplegar
-    environment: logistica-prod         # 2 aprobadores + horario + exclusive lock
+    environment: logistica-prod         # despliegue programado en la ventana aprobada por el comité
     strategy: { runOnce: { deploy: { steps: [ { script: echo "CodeDeploy blue/green canary 10% -> 100% + smoke test" } ] } } }
