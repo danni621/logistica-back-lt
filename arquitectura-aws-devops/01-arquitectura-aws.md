@@ -1,7 +1,7 @@
 # 1. Arquitectura AWS: solución propuesta
 
 > Una sola arquitectura: **contenedores en ECS Fargate + mensajería SQS/SNS con patrón Outbox**.
-> La justificación frente a las alternativas está en el [ADR-001](02-ADR-001-computo-y-desacoplamiento.md).
+> La justificación frente a las alternativas está en el [ADR-001](02-ADR-001-computo-y-desacoplamiento.pdf).
 
 ![Diagrama de arquitectura AWS](diagrama-arquitectura.png)
 
