@@ -132,4 +132,4 @@ Logistica.Api ──────────────► Logistica.Applicatio
 - Pruebas de integración de la API con `WebApplicationFactory` y SQL Server en contenedor (Testcontainers).
 - Migración inicial de EF Core versionada en el repositorio (ver 3.1).
 - Tarifa por trayecto (origen → destino) con *fallback* a la tarifa general, sin cambiar el dominio (ver Anexo 2).
-- Patrón Outbox y procesamiento asíncrono de PDF / DIAN / notificaciones descritos en el [Anexo 2](arquitectura-aws-devops/README.md).
+- Patrón Outbox y procesamiento asíncrono de PDF / DIAN / notificaciones descritos en el [Anexo 2]
