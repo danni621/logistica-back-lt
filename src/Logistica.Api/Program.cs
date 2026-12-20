@@ -9,6 +9,7 @@ using Logistica.Infrastructure;
 using Logistica.Infrastructure.Seguridad;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -97,12 +98,25 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origenes).Al
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer<TransformadorSeguridadBearer>());
 builder.Services.AddHealthChecks();
 
+// Detrás de un balanceador (ALB en AWS) el TLS termina en el balanceador: se confía en X-Forwarded-*
+// para conocer el esquema real (https) y la IP del cliente. Sin esto, UseHttpsRedirection entra en bucle.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear(); // el ALB no tiene IP fija; el contenedor solo es alcanzable desde él
+    o.KnownProxies.Clear();
+});
+
+// Swagger: siempre en Development; en otros ambientes solo si se habilita explícitamente (Swagger__Habilitado=true).
+var swaggerHabilitado = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Habilitado");
+
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages(); // 404 de ruta, 405, etc. también como ProblemDetails
 
-if (app.Environment.IsDevelopment())
+if (swaggerHabilitado)
 {
     app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(o =>
@@ -111,10 +125,12 @@ if (app.Environment.IsDevelopment())
         o.RoutePrefix = "swagger";
     });
 }
-else
+
+if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    // /health queda fuera: el health check del balanceador llega por HTTP interno y debe responder 200.
+    app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/health"), rama => rama.UseHttpsRedirection());
 }
 
 app.UseCors();
