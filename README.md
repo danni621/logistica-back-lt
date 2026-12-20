@@ -2,7 +2,7 @@
 
 API REST de **admisión, liquidación, facturación y consulta de envíos** (prueba técnica de Líder Técnico Full Stack).
 
-> 🖥️ Frontend Angular 22: **{{FRONT_URL}}**
+> 🖥️ Frontend Angular 22: **https://github.com/danni621/logistica-front-lt**
 
 | Carpeta | Contenido |
 |---|---|
@@ -69,7 +69,7 @@ dotnet test
 ## 4. Escenario de sustentación: cambiar reglas sin recompilar
 
 1. Con la API en ejecución, ejecute [`database/02_demo_cambio_parametros.sql`](database/02_demo_cambio_parametros.sql) (o edite cualquier fila de `ParametrosNegocio` / `RangosValorDeclarado`).
-2. En el [frontend]({{FRONT_URL}}), recargue la pantalla de registro: el pre-cálculo usa los valores nuevos. Al registrar, el backend también liquida con ellos.
+2. En el [frontend](https://github.com/danni621/logistica-front-lt), recargue la pantalla de registro: el pre-cálculo usa los valores nuevos. Al registrar, el backend también liquida con ellos.
 3. Reinicie la API: el seeding **no** restaura los valores por defecto (solo inserta las claves que no existen).
 
 Funciona porque los parámetros se leen de la BD en cada petición (`AsNoTracking`, sin caché) y el endpoint
