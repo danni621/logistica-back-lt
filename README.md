@@ -11,7 +11,6 @@ API REST de **admisión, liquidación, facturación y consulta de envíos** (pru
 | [`src/`](src) | `Logistica.Domain` · `Logistica.Application` · `Logistica.Infrastructure` · `Logistica.Api` |
 | [`tests/`](tests) | Pruebas xUnit de dominio y casos de uso |
 | [`database/`](database) | Esquema SQL de referencia y scripts para las demos de la sustentación |
-| [`docs/despliegue-aws.md`](docs/despliegue-aws.md) | Guía de despliegue en AWS: ECS Express Mode (Fargate + ALB) y RDS SQL Server |
 | [`arquitectura-aws-devops/`](arquitectura-aws-devops) | **Anexo 2:** diagrama AWS, ADR y hoja de ruta SDLC en Azure DevOps |
 
 ---
